@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text;
+using Chummer.Ui.Kit.Tokens;
 
 namespace Chummer.Ui.Kit.Theming;
 
@@ -13,14 +14,21 @@ public sealed class ThemeCompiler
             definition.Canon.Tokens.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
             StringComparer.Ordinal);
 
+        var overrides = new HashSet<string>(StringComparer.Ordinal);
         foreach (var pair in definition.Overrides)
         {
-            if (!definition.Canon.Contains(pair.Key))
+            string key = TokenCanon.NormalizeKey(pair.Key);
+            if (!resolved.ContainsKey(key))
             {
                 throw new InvalidOperationException($"Unknown token override '{pair.Key}'.");
             }
 
-            resolved[pair.Key] = pair.Value.Trim();
+            if (!overrides.Add(key))
+            {
+                throw new InvalidOperationException($"Duplicate token override '{key}'.");
+            }
+
+            resolved[key] = TokenCanon.NormalizeValue(pair.Value);
         }
 
         var css = new StringBuilder();
@@ -28,10 +36,17 @@ public sealed class ThemeCompiler
         css.Append(definition.Name);
         css.AppendLine("\"] {");
 
+        var cssNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var pair in resolved)
         {
+            string name = pair.Key.Replace('.', '-');
+            if (!cssNames.Add(name))
+            {
+                throw new InvalidOperationException($"Multiple tokens resolve to CSS variable '--{name}'.");
+            }
+
             css.Append("  --");
-            css.Append(pair.Key.Replace('.', '-'));
+            css.Append(name);
             css.Append(": ");
             css.Append(pair.Value);
             css.AppendLine(";");

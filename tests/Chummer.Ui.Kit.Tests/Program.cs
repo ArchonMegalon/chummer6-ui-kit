@@ -20,6 +20,7 @@ var checks = new Action[]
     AdapterDefaultsStayAlignedWithTokenCanon,
     AvaloniaCompatibilityAliasesRemainAvailable,
     CompilerProducesCssVariablesFromCanonAndOverrides,
+    CompilerUsesCanonicalOverrideKeysAndUniqueCssNames,
     CompilerRejectsUnknownOverrideKeys,
     PreviewGalleryDefaultManifestCoversPackageCatalog,
     BlazorAndAvaloniaPayloadsStayDeterministic
@@ -450,6 +451,27 @@ static void CompilerProducesCssVariablesFromCanonAndOverrides()
     ExpectContains(compiled.CssVariables, "--color-accent-primary: #A85C3B;", "accent css variable");
     ExpectContains(compiled.CssVariables, "--radius-md: 0.75rem;", "radius css variable");
     ExpectEqual("#A85C3B", compiled.ResolvedTokens["color.accent.primary"], "resolved accent token");
+}
+
+static void CompilerUsesCanonicalOverrideKeysAndUniqueCssNames()
+{
+    var canon = TokenCanon.CreateDefault();
+    var compiler = new ThemeCompiler();
+    var padded = new Dictionary<string, string> { [" color.text.primary "] = " #112233 " };
+    var compiled = compiler.Compile(new ThemeDefinition("trimmed", canon, padded));
+    ExpectEqualInt(canon.Tokens.Count, compiled.ResolvedTokens.Count, "canonical override count");
+    ExpectEqual("#112233", compiled.ResolvedTokens["color.text.primary"], "canonical override");
+    ExpectContains(compiled.CssVariables, "--color-text-primary: #112233;", "canonical CSS override");
+
+    padded["color.text.primary"] = "#000000";
+    ExpectThrows<InvalidOperationException>(
+        () => compiler.Compile(new ThemeDefinition("duplicate", canon, padded)),
+        "duplicate normalized override");
+
+    var ambiguous = new TokenCanon(new Dictionary<string, string> { ["a.b"] = "first", ["a-b"] = "second" });
+    ExpectThrows<InvalidOperationException>(
+        () => compiler.Compile(new ThemeDefinition("collision", ambiguous)),
+        "duplicate CSS variable");
 }
 
 static void CompilerRejectsUnknownOverrideKeys()

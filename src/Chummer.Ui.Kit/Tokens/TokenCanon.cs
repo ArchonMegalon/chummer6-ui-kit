@@ -136,7 +136,7 @@ public sealed class TokenCanon
         });
     }
 
-    private static string NormalizeKey(string key)
+    internal static string NormalizeKey(string key)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -146,7 +146,7 @@ public sealed class TokenCanon
         return key.Trim();
     }
 
-    private static string NormalizeValue(string value)
+    internal static string NormalizeValue(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
